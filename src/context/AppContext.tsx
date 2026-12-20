@@ -39,6 +39,7 @@ interface AppContextValue {
   contracts: Contract[];
   categories: Category[];
   settings: UserSettings;
+  syncError: string | null;
   t: TranslationDict;
   lang: LanguageCode;
   activeTab: NavTab;
@@ -70,6 +71,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
 
   // Firebase Auth listener
@@ -92,8 +94,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Data subscriptions (Firebase Firestore or Demo Mode)
   useEffect(() => {
     if (!user && !isDemo) return;
+    setSyncError(null);
     const uid = user?.uid ?? null;
-    const unsubContracts = subscribeContracts(uid, isDemo, setContracts);
+    const unsubContracts = subscribeContracts(
+      uid,
+      isDemo,
+      (list) => {
+        setSyncError(null);
+        setContracts(list);
+      },
+      (err) => setSyncError(err.message)
+    );
     const unsubCategories = subscribeCategories(uid, isDemo, setCategories);
     const unsubSettings = subscribeSettings(uid, isDemo, setSettings);
     return () => {
@@ -187,6 +198,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         contracts,
         categories,
         settings,
+        syncError,
         t,
         lang,
         activeTab,

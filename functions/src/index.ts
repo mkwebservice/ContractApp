@@ -1,8 +1,9 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 
 admin.initializeApp();
-const db = admin.firestore();
+const db = getFirestore('contractflow');
 
 interface StoredContract {
   name: string;

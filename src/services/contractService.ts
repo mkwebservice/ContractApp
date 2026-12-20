@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocFromServer,
   onSnapshot,
   setDoc,
   Unsubscribe,
@@ -59,7 +60,8 @@ function notifyDemo() {
 export function subscribeContracts(
   uid: string | null,
   isDemo: boolean,
-  onData: (contracts: Contract[]) => void
+  onData: (contracts: Contract[]) => void,
+  onError?: (err: Error) => void
 ): Unsubscribe {
   if (isDemo || !uid || !db) {
     const emit = () => {
@@ -79,13 +81,41 @@ export function subscribeContracts(
   }
 
   const colRef = collection(db, 'users', uid, 'contracts');
-  return onSnapshot(colRef, (snapshot) => {
-    const list: Contract[] = snapshot.docs.map((d) => ({
-      ...(d.data() as Contract),
-      id: d.id,
-    }));
-    onData(list);
-  });
+  return onSnapshot(
+    colRef,
+    (snapshot) => {
+      const list: Contract[] = snapshot.docs.map((d) => ({
+        ...(d.data() as Contract),
+        id: d.id,
+      }));
+      onData(list);
+    },
+    (err) => {
+      console.error('Firestore contracts sync error:', err);
+      onError?.(err);
+    }
+  );
+}
+
+/**
+ * Explicitly writes and reads back a tiny ping document from the Firestore server
+ * to verify live cloud connectivity and security rules.
+ */
+export async function testCloudSync(uid: string): Promise<{ ok: boolean; message: string }> {
+  if (!db) return { ok: false, message: 'Firebase is not configured in this build.' };
+  try {
+    const pingRef = doc(db, 'users', uid, 'profile', 'sync_ping');
+    const ts = new Date().toISOString();
+    await setDoc(pingRef, { lastPing: ts }, { merge: true });
+    const snap = await getDocFromServer(pingRef);
+    if (snap.exists()) {
+      return { ok: true, message: `Cloud sync verified (${ts.slice(11, 19)} UTC)` };
+    }
+    return { ok: false, message: 'Write succeeded but server read returned empty.' };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { ok: false, message: msg };
+  }
 }
 
 export function subscribeCategories(

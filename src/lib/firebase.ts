@@ -31,11 +31,17 @@ let googleProvider: GoogleAuthProvider | null = null;
 if (isFirebaseConfigured) {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = initializeFirestore(app, {
-    localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager(),
-    }),
-  });
+  const databaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID || 'contractflow';
+  db = initializeFirestore(
+    app,
+    {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+      experimentalAutoDetectLongPolling: true,
+    },
+    databaseId
+  );
   storage = getStorage(app);
   googleProvider = new GoogleAuthProvider();
 }

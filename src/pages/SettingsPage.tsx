@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   Bell,
   Check,
   Cloud,
@@ -8,11 +9,13 @@ import {
   Globe,
   Lock,
   Plus,
+  RefreshCw,
   Sparkles,
   Tag,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { testCloudSync } from '../services/contractService';
 import {
   disableBiometricUnlock,
   enrollBiometricUnlock,
@@ -30,6 +33,7 @@ export const SettingsPage: React.FC = () => {
     user,
     isDemo,
     settings,
+    syncError,
     categories,
     updateSettings,
     upsertCategory,
@@ -45,6 +49,22 @@ export const SettingsPage: React.FC = () => {
   const [savedNotice, setSavedNotice] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [newCatColor, setNewCatColor] = useState('#6366f1');
+  const [syncTesting, setSyncTesting] = useState(false);
+  const [syncTestResult, setSyncTestResult] = useState<{ ok: boolean; message: string } | null>(
+    null
+  );
+
+  const handleTestSync = async () => {
+    if (!user) return;
+    setSyncTesting(true);
+    setSyncTestResult(null);
+    try {
+      const res = await testCloudSync(user.uid);
+      setSyncTestResult(res);
+    } finally {
+      setSyncTesting(false);
+    }
+  };
 
   useEffect(() => {
     isBiometricAvailable().then(setBioAvailable);
@@ -351,23 +371,66 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       {/* Account & Sync */}
-      <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-            <Cloud className="w-5 h-5" />
+      <div className="card p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <Cloud className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                {isDemo ? t.settings.demoModeBadge : t.settings.cloudSyncBadge}
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {user?.email || 'demo@contractflow.app'}
+                {user?.uid && (
+                  <span className="ml-2 font-mono text-[11px] text-slate-400">
+                    ID: {user.uid.slice(0, 8)}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
-          <div>
-            <div className="text-sm font-bold text-slate-900 dark:text-white">
-              {isDemo ? t.settings.demoModeBadge : t.settings.cloudSyncBadge}
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              {user?.email || 'demo@contractflow.app'}
-            </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {!isDemo && user && (
+              <button
+                onClick={handleTestSync}
+                disabled={syncTesting}
+                className="btn-secondary text-xs"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncTesting ? 'animate-spin' : ''}`} />
+                {lang === 'de' ? 'Sync testen' : 'Test Sync'}
+              </button>
+            )}
+            <button onClick={signOutUser} className="btn-danger text-xs">
+              {t.nav.signOut}
+            </button>
           </div>
         </div>
-        <button onClick={signOutUser} className="btn-danger text-xs self-start sm:self-auto">
-          {t.nav.signOut}
-        </button>
+
+        {syncError && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="break-all">Firestore Sync Error: {syncError}</span>
+          </div>
+        )}
+
+        {syncTestResult && (
+          <div
+            className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${
+              syncTestResult.ok
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+            }`}
+          >
+            {syncTestResult.ok ? (
+              <Check className="w-4 h-4 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            )}
+            <span className="break-all">{syncTestResult.message}</span>
+          </div>
+        )}
       </div>
     </div>
   );
